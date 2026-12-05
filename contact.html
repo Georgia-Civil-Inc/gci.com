@@ -61,6 +61,7 @@
     .form-success { padding: 32px; background: #f9f8f6; border-left: 3px solid var(--red); font-size: .95rem; color: var(--blue); line-height: 1.6; }
     .form-success strong { display: block; margin-bottom: .4rem; font-size: 1.05rem; }
     .err-msg { color: var(--red); font-size: .78rem; margin-top: 6px; }
+    .contact-captcha { min-height: 78px; }
   
     @media (max-height: 500px) and (orientation: landscape) {
       h1 { font-size: 2.8rem !important; }
@@ -104,13 +105,13 @@
   </div>
 
   <section class="contact-body">
-    <form class="wrap contact-layout" id="contact-form" name="contact" method="POST" data-netlify="true" data-netlify-honeypot="bot-field">
+    <form class="wrap contact-layout" id="contact-form" name="contact" method="POST" action="/contact-thanks.html" data-netlify="true" data-netlify-honeypot="bot-field" data-netlify-recaptcha="true">
 
       <div class="contact-context">
         <span class="eyebrow">Contact</span>
         <h2>Tell Us About Your Site.</h2>
         <p>A conversation now can help you understand the decisions ahead.</p>
-        <p style="font-size:.85rem;color:var(--gray);margin-top:-8px;">Select any services you need, or choose Not sure yet. Our team will follow up promptly.</p>
+        <p style="font-size:.85rem;color:var(--gray);margin-top:-8px;">Select at least one service, or choose Not sure yet. Our team will follow up promptly.</p>
         <div class="disc-selector" id="disc-selector" role="group" aria-label="Select disciplines">
           <div class="disc-option">
             <div class="disc-option-inner">
@@ -168,6 +169,7 @@
             <label for="message">How can we help?</label>
             <textarea id="message" name="message" rows="6" required placeholder=""></textarea>
           </div>
+          <div class="contact-captcha" data-netlify-recaptcha="true"></div>
           <div class="contact-submit">
             <button class="btn-send" type="submit">Send Message &rarr;</button>
             <p class="form-note">Prefer to call? <a href="tel:+17063421104" style="color:var(--blue);border-bottom:1px solid var(--line);">706-342-1104</a></p>
@@ -175,10 +177,6 @@
           <p class="err-msg" id="form-err" style="display:none"></p>
         </div>
 
-        <div class="form-success" id="form-success" style="display:none">
-          <strong>Thank you.</strong>
-          Your message has been received. A member of our team will follow up. If your matter is urgent, call <a href="tel:+17063421104" style="color:var(--red);">706-342-1104</a>.
-        </div>
       </div>
     </form>
   </section>
@@ -199,30 +197,29 @@
         } catch (e) { /* no-op */ }
       })();
 
-      var form      = document.getElementById('contact-form');
-      var success   = document.getElementById('form-success');
-      var errEl     = document.getElementById('form-err');
-      var submitBtn = form ? form.querySelector('.btn-send') : null;
+      var form     = document.getElementById('contact-form');
+      var errEl    = document.getElementById('form-err');
+      var loadedAt = Date.now();
 
       if (form) {
         form.addEventListener('submit', function(e) {
-          e.preventDefault();
           errEl.style.display = 'none';
-          if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending…'; }
-          fetch('/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams(new FormData(form)).toString()
-          })
-            .then(function() {
-              form.style.display = 'none';
-              success.style.display = 'block';
-            })
-            .catch(function() {
-              if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Send Message →'; }
-              errEl.textContent = 'Your message could not be sent. Please try again or call 706-342-1104.';
-              errEl.style.display = 'block';
-            });
+          /* Real visitors pick at least one service (or Not sure yet). */
+          if (!checks.some(function(c){ return c.checked; })) {
+            e.preventDefault();
+            errEl.textContent = 'Please select at least one service, or choose Not sure yet.';
+            errEl.style.display = 'block';
+            document.getElementById('disc-selector').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+          /* Scripts that fill and send the form within seconds of loading are dropped. */
+          if (Date.now() - loadedAt < 4000) {
+            e.preventDefault();
+            errEl.textContent = 'Please take a moment to review your message, then send it again.';
+            errEl.style.display = 'block';
+            return;
+          }
+          /* The form now posts normally so Netlify can check the "I'm not a robot" box. */
         });
       }
     })();
